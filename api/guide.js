@@ -15,6 +15,7 @@ export default async function handler(req, res) {
         guide,
         protected: true,
         loginConfigured: Boolean(process.env.RAIDBRIEF_ADMIN_KEY),
+        blobClientUploads: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
         storage: 'blob',
         initialized: Boolean(rows[0])
       });

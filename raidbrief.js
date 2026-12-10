@@ -46,6 +46,7 @@
   let serverAvailable = false;
   let serverAuthConfigured = false;
   let mediaStorage = 'local';
+  let blobClientUploads = false;
   let sharedStorageWarning = false;
   let saveQueue = Promise.resolve();
   let toastTimer;
@@ -227,10 +228,10 @@
   $('#raidForm').addEventListener('submit', saveRaid); $('#deleteRaidBtn').addEventListener('click', deleteRaid);
   $('#mechanicForm').elements.mediaFile.addEventListener('change', async event => {
     const file = event.target.files[0]; if (!file) return;
-    const maxBytes = serverAvailable ? 24 * 1024 * 1024 : 5 * 1024 * 1024;
-    if (file.size > maxBytes) { event.target.value = ''; showMediaPreview('', serverAvailable ? 'File is too large. Choose a file under 24 MB.' : 'For files over 5 MB, add a hosted media URL or run the Raidbrief server.'); notify(serverAvailable ? 'Media must be under 24 MB.' : 'For files over 5 MB, add a hosted media URL or run the Raidbrief server.'); return; }
+    const maxBytes = serverAvailable ? (mediaStorage === 'blob' && !blobClientUploads ? 3 * 1024 * 1024 : 24 * 1024 * 1024) : 5 * 1024 * 1024;
+    if (file.size > maxBytes) { event.target.value = ''; showMediaPreview('', serverAvailable && mediaStorage === 'blob' && !blobClientUploads ? 'File is too large. This Blob connection accepts files up to 3 MB.' : serverAvailable ? 'File is too large. Choose a file under 24 MB.' : 'For files over 5 MB, add a hosted media URL or run the Raidbrief server.'); notify(serverAvailable && mediaStorage === 'blob' && !blobClientUploads ? 'Images must be 3 MB or smaller with the current Blob connection.' : serverAvailable ? 'Media must be under 24 MB.' : 'For files over 5 MB, add a hosted media URL or run the Raidbrief server.'); return; }
     const saveButton = $('#saveMechanicBtn'); saveButton.disabled = true; pendingMedia = null;
-    if (serverAvailable && mediaStorage === 'blob') {
+    if (serverAvailable && mediaStorage === 'blob' && blobClientUploads) {
       showMediaPreview('', 'Uploading to shared storage…');
       try {
         const headers = {}; const token = sessionStorage.getItem('raidbrief-admin-key'); if (token) headers.Authorization = `Bearer ${token}`;
@@ -242,7 +243,7 @@
     const reader = new FileReader(); reader.onload = async () => {
       if (serverAvailable) {
         showMediaPreview('', 'Uploading to shared storage…');
-        try { const headers = { 'Content-Type': 'application/json' }; const token = sessionStorage.getItem('raidbrief-admin-key'); if (token) headers.Authorization = `Bearer ${token}`; const response = await fetch('/api/media', { method: 'POST', headers, body: JSON.stringify({ data: reader.result }) }); const result = await response.json(); if (!response.ok) throw new Error(result.error || 'Upload failed'); pendingMedia = result.url; showMediaPreview(pendingMedia, `${file.name} uploaded. Press Save mechanic to attach it.`, file.type.startsWith('video/')); }
+        try { const headers = { 'Content-Type': 'application/json' }; const token = sessionStorage.getItem('raidbrief-admin-key'); if (token) headers.Authorization = `Bearer ${token}`; const response = await fetch('/api/media', { method: 'POST', headers, body: JSON.stringify({ data: reader.result, filename: file.name }) }); const result = await response.json(); if (!response.ok) throw new Error(result.error || 'Upload failed'); pendingMedia = result.url; showMediaPreview(pendingMedia, `${file.name} uploaded. Press Save mechanic to attach it.`, file.type.startsWith('video/')); }
         catch (error) { pendingMedia = null; showMediaPreview('', `Upload failed: ${error.message || 'please try again.'}`); notify(error.message); }
       } else { pendingMedia = reader.result; showMediaPreview(pendingMedia, `${file.name} ready. Press Save mechanic to attach it.`, file.type.startsWith('video/')); }
       saveButton.disabled = false;
@@ -257,7 +258,7 @@
   async function initialize() {
     try {
       const response = await fetch('/api/guide', { cache: 'no-store' });
-      if (response.ok) { const data = await response.json(); serverAvailable = true; serverAuthConfigured = Boolean(data.loginConfigured ?? data.protected); mediaStorage = data.storage || 'filesystem'; const remoteGuide = normalizeGuide(data.guide); if (remoteGuide?.raids.length) state = remoteGuide; }
+      if (response.ok) { const data = await response.json(); serverAvailable = true; serverAuthConfigured = Boolean(data.loginConfigured ?? data.protected); mediaStorage = data.storage || 'filesystem'; blobClientUploads = Boolean(data.blobClientUploads); const remoteGuide = normalizeGuide(data.guide); if (remoteGuide?.raids.length) state = remoteGuide; }
       else if (!['localhost', '127.0.0.1'].includes(location.hostname)) sharedStorageWarning = true;
     } catch { if (!['localhost', '127.0.0.1'].includes(location.hostname)) sharedStorageWarning = true; }
     const params = new URLSearchParams(location.hash.slice(1));
