@@ -1,0 +1,172 @@
+(() => {
+  const STORE_KEY = 'raidbrief-guide-v1';
+
+  const initial = {
+    raidName: 'The Barrow Deeps',
+    bosses: [
+      { id: 'chillhowl', name: 'Chillhowl', wing: 'SAMPLE GUIDE · OUTER WING · 10 PLAYER', summary: 'Keep the boss moving, dodge the snowball, and step clear of the ice after the pull-in.', mechanics: [
+        { id: 'blizzard', title: 'Blizzard', kind: 'HEALING', role: 'Everyone', timing: 'During the storm', description: 'A storm fills the room with heavy raid damage. Icy stalagmites can also erupt after the boss pulls the raid inward.', action: 'Keep moving after the pull-in. Healers pre-HoT the group and use frost resistance if available.', mediaUrl: '' },
+        { id: 'snowball', title: 'Snowball', kind: 'AVOID', role: 'Everyone', timing: 'Watch the boss', description: 'Chillhowl hurls a snowball through the room. Getting clipped deals heavy damage.', action: 'Watch the boss and sidestep out of the snowball’s path.', mediaUrl: '' },
+        { id: 'tank-route', title: 'Tank route', kind: 'TANK', role: 'Tank', timing: 'Throughout the fight', description: 'The group takes steadier damage when the tank moves the boss in a predictable route.', action: 'Move counter-clockwise around the room so healers can follow the path and keep line of sight.', mediaUrl: '' }
+      ] },
+      { id: 'tangleclaw', name: 'Elder Tangleclaw', wing: 'SAMPLE GUIDE · OUTER WING · 10 PLAYER', summary: 'Spread for Chain Lightning and pick a single totem to focus whenever a pair appears.', mechanics: [
+        { id: 'totems', title: 'Totem priority', kind: 'ADD CONTROL', role: 'DPS', timing: 'When two totems spawn', description: 'Tangleclaw drops two totems at random from earth, fire, wind, and water. Each has a different effect, so the dangerous one can change with the pair.', action: 'Have one caller identify the pair and mark the first target. Switch together and finish it before damaging the second.', mediaUrl: '' },
+        { id: 'chain-lightning', title: 'Chain Lightning', kind: 'POSITIONING', role: 'Everyone', timing: 'Keep spread', description: 'Tangleclaw casts Chain Lightning, which can jump between players standing close together.', action: 'Spread out while keeping healers in range. Reposition after the totem switch without clumping.', mediaUrl: '' }
+      ] },
+      { id: 'khalith', name: 'Khalith the Dreadspinner', wing: 'SAMPLE GUIDE · OUTER WING · 10 PLAYER', summary: 'Tank the large spider, kite the fixate through clear ground, and break cocoons immediately.', mechanics: [
+        { id: 'arrax', title: 'Broodweaver Arrax', kind: 'TANK', role: 'Tank', timing: 'Throughout the fight', description: 'The large spider hits the tank hard and spits poison. The smaller spider cannot be tanked normally.', action: 'Keep Arrax faced away from the raid. Assign poison removal and call when tank damage spikes.', mediaUrl: '' },
+        { id: 'fixate', title: 'Spider fixate', kind: 'POSITIONING', role: 'Assigned player', timing: 'When the spider fixates', description: 'The small spider chases a player. If it catches them, it cocoons them and pulls them to the ceiling.', action: 'The fixated player kites through open ground, away from the raid and corners. Keep a clear escape lane as webs spread.', mediaUrl: '' },
+        { id: 'cocoon', title: 'Ceiling cocoon', kind: 'ADD CONTROL', role: 'DPS', timing: 'Immediately', description: 'A caught player is trapped in a cocoon overhead while the spider selects its next target.', action: 'Call the cocoon and switch damage to free the player right away.', mediaUrl: '' }
+      ] },
+      { id: 'sorrow', name: 'Well of Sorrow', wing: 'SAMPLE GUIDE · OUTER WING · 10 PLAYER', summary: 'Clear the slime adds together, avoid the ground effects, and be ready to move after each wave.', mechanics: [
+        { id: 'slimes', title: 'Slime wave', kind: 'ADD CONTROL', role: 'DPS', timing: 'As adds appear', description: 'Slimes spawn around the well and are part of bringing the encounter into the fight. Raid reports describe an area attack after the slime wave.', action: 'Switch as a group to clear the slimes. Then spread and watch the ground before resuming damage on the boss.', mediaUrl: '' },
+        { id: 'sorrow-pulse', title: 'Well pulse', kind: 'HEALING', role: 'Healer', timing: 'After slime waves', description: 'The boss follows the add sequence with area damage. Early reports mention repeat casts, so be ready for more than one pulse.', action: 'Top the raid before the add wave ends, then hold a healing cooldown if another pulse follows.', mediaUrl: '' }
+      ] },
+      { id: 'amethrax', name: 'Amethrax', wing: 'SAMPLE GUIDE · OUTER WING · 10 PLAYER', summary: 'Watch for the crystal giant’s cleave and phase cues; move out when it releases energy.', mechanics: [
+        { id: 'amethyst-cleave', title: 'Amethyst Cleave', kind: 'AVOID', role: 'Everyone', timing: 'Watch the front of the boss', description: 'Amethrax is a crystal giant. An ability set associated with crystal giants includes a cleave and an energy expulsion.', action: 'As a safe starting position, stay out of the frontal arc and move away when the boss gathers or releases energy. Confirm the exact visuals on your first pull.', mediaUrl: '' },
+        { id: 'phase-change', title: 'Phase transition', kind: 'POSITIONING', role: 'Everyone', timing: 'At phase changes', description: 'A phase transition is reported for the crystal giant ability set; detailed targeting and timing are still unclear.', action: 'Stop tunnel vision during the transition. Watch the ground and boss animation, then follow the raid caller’s movement cue.', mediaUrl: '' }
+      ] }
+    ]
+  };
+  let state = readState();
+  let activeBossId = state.bosses[0]?.id || null;
+  let editingBossId = null;
+  let editingMechanicId = null;
+  let pendingMedia = null;
+  let admin = false;
+  let sorted = false;
+  let roleFilter = 'All roles';
+  let serverAvailable = false;
+  let serverProtected = false;
+  let mediaStorage = 'local';
+  let sharedStorageWarning = false;
+  let saveQueue = Promise.resolve();
+  let toastTimer;
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const safeURL = value => { if (!value) return ''; try { const url = new URL(value, location.href); return ['https:', 'http:', 'data:'].includes(url.protocol) ? url.href : ''; } catch { return ''; } };
+  function readState() { try { const saved = JSON.parse(localStorage.getItem(STORE_KEY)); if (saved && Array.isArray(saved.bosses) && saved.bosses.length) return saved; } catch {} return structuredClone(initial); }
+  async function uploadToBlob(file, headers) {
+    const { upload } = await import('@vercel/blob/client');
+    return upload(file.name, file, { access: 'public', handleUploadUrl: '/api/media', headers });
+  }
+  function save() {
+    if (!serverAvailable) {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch { $('#saveStatus').textContent = 'Storage full'; notify('Browser storage is full. Use short clips or hosted media URLs.'); }
+      $('#saveStatus').textContent = 'Saved in this browser'; return;
+    }
+    $('#saveStatus').textContent = 'Saving shared guide…';
+    saveQueue = saveQueue.then(async () => {
+      const token = sessionStorage.getItem('raidbrief-admin-key');
+      const headers = { 'Content-Type': 'application/json' }; if (token) headers.Authorization = `Bearer ${token}`;
+      if (mediaStorage === 'blob') {
+        for (const boss of state.bosses) for (const card of boss.mechanics) {
+          if (!/^data:(image|video)\//i.test(card.mediaUrl || '')) continue;
+          $('#saveStatus').textContent = 'Moving saved media to cloud…';
+          const source = await fetch(card.mediaUrl); const media = await source.blob();
+          const extension = media.type.split('/')[1]?.replace('jpeg', 'jpg') || 'bin';
+          const file = new File([media], `${slug(card.title)}.${extension}`, { type: media.type });
+          const stored = await uploadToBlob(file, headers); card.mediaUrl = stored.url;
+        }
+      }
+      const response = await fetch('/api/guide', { method: 'POST', headers, body: JSON.stringify({ guide: state }) });
+      if (!response.ok) throw new Error(response.status === 401 ? 'Editor access expired. Re-enter the editor key.' : 'Shared save failed.');
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {}
+      $('#saveStatus').textContent = 'Changes saved';
+    }).catch(error => { $('#saveStatus').textContent = 'Shared save failed'; notify(error.message); });
+  }
+  function notify(message) { const toast = $('#toast'); toast.textContent = message; toast.classList.add('visible'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('visible'), 2300); }
+  function activeBoss() { return state.bosses.find(b => b.id === activeBossId) || state.bosses[0]; }
+  function renderNav() {
+    $('#bossNav').innerHTML = state.bosses.map((boss, index) => `<button class="boss-nav-item ${boss.id === activeBossId ? 'active' : ''}" data-boss="${esc(boss.id)}"><span class="nav-num">${String(index + 1).padStart(2, '0')}</span><span class="nav-boss-name">${esc(boss.name)}</span><span class="nav-count">${boss.mechanics.length}</span></button>`).join('');
+    $$('.boss-nav-item').forEach(button => button.addEventListener('click', () => { activeBossId = button.dataset.boss; render(); }));
+  }
+  function render() {
+    if (!state.bosses.length) state.bosses.push({ id: uid(), name: 'New encounter', wing: '10 PLAYER', summary: 'Add a short overview for your raid.', mechanics: [] });
+    if (!state.bosses.some(boss => boss.id === activeBossId)) activeBossId = state.bosses[0].id;
+    const boss = activeBoss(); const index = state.bosses.indexOf(boss);
+    $('#topRaidName').textContent = state.raidName.toUpperCase(); $('#crumbRaid').textContent = state.raidName.toUpperCase();
+    $('#bossNumber').textContent = String(index + 1).padStart(2, '0'); $('#bossTitle').textContent = boss.name; $('#bossWing').textContent = boss.wing || 'ENCOUNTER GUIDE'; $('#bossSummary').textContent = boss.summary || 'No overview yet. Add a short summary for your raiders.';
+    $('#mechanicCount').textContent = String(boss.mechanics.length).padStart(2, '0');
+    $('#raidNameInput').value = state.raidName; $('#raidNameControl').classList.toggle('visible', admin); document.body.classList.toggle('is-admin', admin);
+    $$('.role-filter').forEach(button => button.classList.toggle('active', button.dataset.role === roleFilter)); renderNav(); renderMechanics(boss);
+  }
+  function renderMechanics(boss) {
+    let cards = [...boss.mechanics]; if (sorted) cards.sort((a, b) => (a.timing || '').localeCompare(b.timing || ''));
+    if (roleFilter !== 'All roles') cards = cards.filter(card => card.role === roleFilter || card.role === 'Everyone');
+    if (!cards.length) { $('#mechanicList').innerHTML = `<div class="empty-state"><b>${boss.mechanics.length ? 'No cards for this role' : 'No mechanics added yet'}</b>${boss.mechanics.length ? 'Choose another role filter to see the rest.' : 'Switch on edit mode, then add your first mechanic card.'}</div>`; return; }
+    $('#mechanicList').innerHTML = cards.map((card, index) => mechanicHTML(card, index)).join('');
+    $$('.edit-card').forEach(button => button.addEventListener('click', () => openMechanic(button.dataset.id)));
+    $$('.remove-card').forEach(button => button.addEventListener('click', () => deleteMechanic(button.dataset.id)));
+  }
+  function mechanicHTML(card, index) {
+    const mediaURL = safeURL(card.mediaUrl || ''); const video = mediaURL && (/^data:video\//i.test(mediaURL) || /\.(mp4|webm|ogg)(\?|#|$)/i.test(mediaURL));
+    const media = mediaURL ? (video ? `<video controls playsinline preload="metadata" src="${attr(mediaURL)}"></video>` : `<img src="${attr(mediaURL)}" alt="${attr(card.title)} mechanic reference" loading="lazy" onerror="this.remove()">`) : `<div class="media-empty-art"><span class="empty-media-label">No media attached<br><small>Add a screenshot or clip in edit mode</small></span></div>`;
+    const rawRole = card.role || 'Everyone'; const role = esc(rawRole); const roleClass = String(rawRole).toLowerCase().replaceAll(' ', '-'); const classes = String(card.kind || 'OTHER').toLowerCase().replaceAll(' ', '-');
+    return `<article class="mechanic-card" style="--card-index:${index}"><div class="mechanic-media">${video ? `<span class="media-icon">▶ CLIP</span>` : ''}${media}<div class="media-callout"><span class="media-role role-${roleClass}">${role}</span>${card.action ? `<div class="media-action"><span>WHAT TO DO</span><b>${esc(card.action)}</b></div>` : ''}</div></div><div class="mechanic-body"><div class="mechanic-topline"><span class="kind-tag ${classes}">${esc(card.kind || 'OTHER')}</span>${card.timing ? `<span class="timing-tag">${esc(card.timing)}</span>` : '<span></span>'}</div><div class="mechanic-title-row"><h3 class="mechanic-title">${esc(card.title)}</h3></div>${card.description ? `<p class="mechanic-description">${esc(card.description)}</p>` : ''}<div class="what-to-do"><span class="do-label">WHAT TO DO</span><span>${esc(card.action || 'Follow the raid lead.')}</span></div><div class="card-actions"><button class="tiny-action edit-card" data-id="${attr(card.id)}">Edit</button><button class="tiny-action remove-card" data-id="${attr(card.id)}">Remove</button></div></div></article>`;
+  }
+  function openBoss(id = null) { editingBossId = id; const form = $('#bossForm'); form.reset(); $('#deleteBossBtn').style.display = id ? 'inline-block' : ''; $('#bossDialogTitle').textContent = id ? 'Edit encounter' : 'Add a boss'; if (id) { const boss = state.bosses.find(b => b.id === id); form.elements.name.value = boss.name; form.elements.wing.value = boss.wing || ''; form.elements.summary.value = boss.summary || ''; } $('#bossDialog').showModal(); }
+  function openMechanic(id = null) { editingMechanicId = id; pendingMedia = null; const form = $('#mechanicForm'); form.reset(); $('#mediaPreview').textContent = ''; $('#deleteMechanicBtn').style.display = id ? 'inline-block' : ''; $('#mechanicDialogTitle').textContent = id ? 'Edit mechanic' : 'Add a mechanic'; if (id) { const card = activeBoss().mechanics.find(item => item.id === id); for (const field of ['title', 'kind', 'role', 'description', 'action', 'timing', 'mediaUrl']) form.elements[field].value = card[field] || ''; if (card.mediaUrl?.startsWith('data:')) $('#mediaPreview').textContent = 'Attached media is saved in this browser. Choose a new file to replace it.'; } $('#mechanicDialog').showModal(); }
+  function saveBoss(event) { if (event.submitter?.value !== 'save') return; event.preventDefault(); const data = new FormData($('#bossForm')); const values = { name: data.get('name').trim(), wing: data.get('wing').trim().toUpperCase() || 'ENCOUNTER GUIDE', summary: data.get('summary').trim() }; if (editingBossId) Object.assign(state.bosses.find(b => b.id === editingBossId), values); else { const boss = { id: uid(), ...values, mechanics: [] }; state.bosses.push(boss); activeBossId = boss.id; } $('#bossDialog').close(); save(); render(); }
+  function saveMechanic(event) { if (event.submitter?.value !== 'save') return; event.preventDefault(); const data = new FormData($('#mechanicForm')); const mediaUrl = safeURL(data.get('mediaUrl').trim()); const values = { title: data.get('title').trim(), kind: data.get('kind'), role: data.get('role'), description: data.get('description').trim(), action: data.get('action').trim(), timing: data.get('timing').trim(), mediaUrl: pendingMedia || mediaUrl || (editingMechanicId ? activeBoss().mechanics.find(item => item.id === editingMechanicId)?.mediaUrl || '' : '') }; if (editingMechanicId) Object.assign(activeBoss().mechanics.find(item => item.id === editingMechanicId), values); else activeBoss().mechanics.push({ id: uid(), ...values }); $('#mechanicDialog').close(); save(); render(); }
+  function deleteBoss() { if (!editingBossId || state.bosses.length < 2) { notify('Keep at least one encounter in the guide.'); return; } const index = state.bosses.findIndex(b => b.id === editingBossId); if (!confirm(`Delete ${state.bosses[index].name} and all its mechanic cards?`)) return; state.bosses.splice(index, 1); activeBossId = state.bosses[Math.max(0, index - 1)].id; $('#bossDialog').close(); save(); render(); }
+  function deleteMechanic(id) { const card = activeBoss().mechanics.find(item => item.id === id); if (!confirm(`Remove the “${card.title}” mechanic card?`)) return; activeBoss().mechanics = activeBoss().mechanics.filter(item => item.id !== id); save(); render(); }
+  function deleteCurrentMechanic() { if (!editingMechanicId) return; deleteMechanic(editingMechanicId); $('#mechanicDialog').close(); }
+  function quickStrat() { const boss = activeBoss(); $('#quickBossName').textContent = boss.summary || boss.name; $('#quickList').innerHTML = boss.mechanics.map(card => `<li><b>${esc(card.title)}:</b> ${esc(card.action || card.description || 'Follow the raid lead.')}</li>`).join('') || '<li>No mechanics added to this encounter yet.</li>'; $('#quickDialog').showModal(); }
+  function exportGuide() { const data = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = `${slug(state.raidName)}-raid-guide.json`; a.click(); URL.revokeObjectURL(a.href); notify('Guide exported as JSON.'); }
+  function uid() { return globalThis.crypto?.randomUUID?.() || `id-${Date.now()}-${Math.random().toString(36).slice(2)}`; }
+  function slug(s) { return s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g) || 'raid-guide'; }
+  function esc(value) { return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]); }
+  function attr(value) { return esc(value).replace(/`/g, '&#96;'); }
+  $('#adminBtn').addEventListener('click', async () => {
+    if (!admin && serverProtected && !sessionStorage.getItem('raidbrief-admin-key')) {
+      const key = prompt('Enter the guide editor key:'); if (!key) return;
+      try { const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) }); if (!response.ok) { notify('That editor key was not accepted.'); return; } sessionStorage.setItem('raidbrief-admin-key', key); }
+      catch { notify('Could not verify the editor key.'); return; }
+    }
+    admin = !admin; $('#adminBtnLabel').textContent = admin ? 'Done editing' : 'Edit guide'; $('#adminBtn').classList.toggle('active', admin); if (admin && serverAvailable) save(); render();
+  });
+  $('#addBossBtn').addEventListener('click', () => openBoss()); $('#editBossBtn').addEventListener('click', () => openBoss(activeBossId)); $('#addMechanicBtn').addEventListener('click', () => openMechanic());
+  $('#bossForm').addEventListener('submit', saveBoss); $('#mechanicForm').addEventListener('submit', saveMechanic); $('#deleteBossBtn').addEventListener('click', deleteBoss); $('#deleteMechanicBtn').addEventListener('click', deleteCurrentMechanic);
+  $('#raidNameInput').addEventListener('change', event => { state.raidName = event.target.value.trim() || 'My raid'; save(); render(); });
+  $('#mechanicForm').elements.mediaFile.addEventListener('change', async event => {
+    const file = event.target.files[0]; if (!file) return;
+    const maxBytes = serverAvailable ? 24 * 1024 * 1024 : 5 * 1024 * 1024;
+    if (file.size > maxBytes) { event.target.value = ''; notify(serverAvailable ? 'Media must be under 24 MB.' : 'For files over 5 MB, add a hosted media URL or run the Raidbrief server.'); return; }
+    if (serverAvailable && mediaStorage === 'blob') {
+      $('#mediaPreview').textContent = 'Uploading media to cloud storage…';
+      try {
+        const headers = {}; const token = sessionStorage.getItem('raidbrief-admin-key'); if (token) headers.Authorization = `Bearer ${token}`;
+        const stored = await uploadToBlob(file, headers); pendingMedia = stored.url; $('#mediaPreview').textContent = `${file.name} uploaded`;
+      } catch (error) { pendingMedia = null; $('#mediaPreview').textContent = ''; notify(error.message || 'Media upload failed.'); }
+      return;
+    }
+    const reader = new FileReader(); reader.onload = async () => {
+      if (serverAvailable) {
+        $('#mediaPreview').textContent = 'Uploading media…';
+        try { const headers = { 'Content-Type': 'application/json' }; const token = sessionStorage.getItem('raidbrief-admin-key'); if (token) headers.Authorization = `Bearer ${token}`; const response = await fetch('/api/media', { method: 'POST', headers, body: JSON.stringify({ data: reader.result }) }); const result = await response.json(); if (!response.ok) throw new Error(result.error || 'Upload failed'); pendingMedia = result.url; $('#mediaPreview').textContent = `${file.name} uploaded`; }
+        catch (error) { pendingMedia = null; $('#mediaPreview').textContent = ''; notify(error.message); }
+      } else { pendingMedia = reader.result; $('#mediaPreview').textContent = `${file.name} ready to attach`; }
+    }; reader.readAsDataURL(file);
+  });
+  $('#sortBtn').addEventListener('click', () => { sorted = !sorted; $('#sortBtn').innerHTML = `⇅ <span>${sorted ? 'A–Z timing' : 'Timeline order'}</span>`; renderMechanics(activeBoss()); });
+  $$('.role-filter').forEach(button => button.addEventListener('click', () => { roleFilter = button.dataset.role; $$('.role-filter').forEach(item => item.classList.toggle('active', item === button)); renderMechanics(activeBoss()); }));
+  $('#presentationBtn').addEventListener('click', () => { document.body.classList.toggle('presentation-mode'); $('#presentationBtn').textContent = document.body.classList.contains('presentation-mode') ? 'Exit presentation' : 'Presentation mode'; });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && document.body.classList.contains('presentation-mode')) { document.body.classList.remove('presentation-mode'); $('#presentationBtn').textContent = 'Presentation mode'; } });
+  $('#quickStratBtn').addEventListener('click', quickStrat); $('#quickClose').addEventListener('click', () => $('#quickDialog').close()); $('#quickDone').addEventListener('click', () => $('#quickDialog').close()); $('#exportBtn').addEventListener('click', exportGuide);
+  $('#shareBtn').addEventListener('click', async () => { const shareURL = new URL(location.href); shareURL.hash = `guide=${encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(state)))))}&boss=${encodeURIComponent(activeBossId)}`; try { await navigator.clipboard.writeText(shareURL.href); notify('Share link copied. It includes your current guide.'); } catch { prompt('Copy this guide link:', shareURL.href); } });
+  async function initialize() {
+    try {
+      const response = await fetch('/api/guide', { cache: 'no-store' });
+      if (response.ok) { const data = await response.json(); serverAvailable = true; serverProtected = Boolean(data.protected); mediaStorage = data.storage || 'filesystem'; if (data.guide?.bosses?.length) state = data.guide; }
+      else if (!['localhost', '127.0.0.1'].includes(location.hostname)) sharedStorageWarning = true;
+    } catch { if (!['localhost', '127.0.0.1'].includes(location.hostname)) sharedStorageWarning = true; }
+    const params = new URLSearchParams(location.hash.slice(1));
+    if (params.has('guide')) { try { const shared = JSON.parse(decodeURIComponent(escape(atob(params.get('guide'))))); if (Array.isArray(shared.bosses) && shared.bosses.length) state = shared; if (params.has('boss')) activeBossId = params.get('boss'); } catch { /* keep the saved copy if link data is invalid */ } }
+    state.bosses.forEach(boss => boss.mechanics.forEach(card => { if (String(card.mediaUrl || '').startsWith('data:image/svg+xml,')) card.mediaUrl = ''; }));
+    if (!serverAvailable) { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {} }
+    render();
+    if (sharedStorageWarning) notify('Shared storage is unavailable. Changes on this device will not reach your raiders.');
+  }
+  initialize();
+})();

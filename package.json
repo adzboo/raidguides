@@ -1,0 +1,15 @@
+{
+  "name": "raidbrief",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.2",
+    "@vercel/blob": "^2.0.0"
+  },
+  "devDependencies": {
+    "vite": "^7.1.0"
+  }
+}

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111111">
+  <meta name="description" content="Visual raid strategies for your team, with clear mechanic callouts and clips.">
+  <title>Raidbrief | Team boss guide</title>
+  <link rel="stylesheet" href="raidbrief.css">
+</head>
+<body class="raidbrief-body">
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Raidbrief home">Raidbrief</a>
+    <div class="raid-context"><span class="context-dot"></span><span id="topRaidName">THE BARROW DEEPS</span></div>
+    <div class="top-actions">
+      <button class="plain-action" id="shareBtn" title="Copy guide link">Share guide</button>
+      <button class="edit-button" id="adminBtn"><span class="edit-glyph">✎</span><span id="adminBtnLabel">Edit guide</span></button>
+    </div>
+  </header>
+  <div class="boss-strip">
+    <div class="boss-strip-head"><span class="strip-label">ENCOUNTERS</span><button id="addBossBtn" class="add-boss" title="Add a boss">+ Add boss</button></div>
+    <div class="raid-name-edit" id="raidNameControl"><label for="raidNameInput">RAID NAME</label><input id="raidNameInput" value="The Barrow Deeps" maxlength="60"></div>
+    <nav id="bossNav" class="boss-nav" aria-label="Boss encounters"></nav>
+    <div class="save-status"><span class="save-dot"></span><span id="saveStatus">Changes saved</span></div>
+  </div>
+  <main class="main-content">
+    <section class="guide-heading">
+      <div class="crumb"><span id="crumbRaid">THE BARROW DEEPS</span><span>/</span><span>ENCOUNTER GUIDE</span></div>
+      <div class="title-row">
+        <div><div class="boss-overline"><span id="bossNumber">01</span><span class="overline-divider"></span><span id="bossWing">10 PLAYER</span></div><h1 id="bossTitle">Chillhowl</h1></div>
+        <div class="title-actions"><button class="quiet-button" id="exportBtn">Export guide</button><button class="quiet-button" id="presentationBtn">Presentation mode</button><button class="primary-button" id="quickStratBtn">Quick strat</button></div>
+      </div>
+      <div class="summary-row"><p class="fight-summary" id="bossSummary">Keep the boss moving, dodge the snowball, and step clear of the ice after the pull-in.</p><button class="edit-summary" id="editBossBtn" title="Edit encounter">Edit overview</button></div>
+    </section>
+    <section class="strategy-section">
+      <div class="strategy-toolbar">
+        <div class="role-filters" role="group" aria-label="Filter mechanics by role">
+          <span class="toolbar-label">SHOW</span>
+          <button class="role-filter active" data-role="All roles">Everyone</button>
+          <button class="role-filter" data-role="Tank">Tank</button>
+          <button class="role-filter" data-role="Healer">Healer</button>
+          <button class="role-filter" data-role="DPS">DPS</button>
+          <button class="role-filter" data-role="Assigned player">Assigned</button>
+        </div>
+        <button id="sortBtn" class="sort-button" title="Sort mechanic cards">Order: fight flow <span>⌄</span></button>
+      </div>
+      <div class="section-title"><div><div class="eyebrow">STRATEGY GUIDE</div><h2>What to watch for <span id="mechanicCount">03</span></h2></div><span class="sample-note">Sample guide · replace with your raid notes</span></div>
+      <div id="mechanicList" class="mechanic-list"></div>
+      <div class="add-mechanic-wrap"><button id="addMechanicBtn" class="add-mechanic">+ Add mechanic</button><span>Add a screenshot or clip, then tell the raid what to do.</span></div>
+    </section>
+    <footer class="guide-footer"><span id="footerRaidName">THE BARROW DEEPS</span><span>RAIDBRIEF / TEAM STRATEGY</span></footer>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <dialog id="bossDialog" class="editor-dialog"><form method="dialog" id="bossForm"><div class="dialog-header"><div><div class="eyebrow">ENCOUNTER SETTINGS</div><h2 id="bossDialogTitle">Add a boss</h2></div><button class="close-dialog" value="cancel" formnovalidate aria-label="Close">×</button></div><label>Boss name<input name="name" required maxlength="70" placeholder="e.g. The Iron Sentinel"></label><label>Wing / group<input name="wing" maxlength="70" placeholder="e.g. Outer wing · 10 player"></label><label>Fight overview<textarea name="summary" rows="3" maxlength="240" placeholder="A short summary for your raiders"></textarea></label><div class="dialog-buttons"><button type="button" id="deleteBossBtn" class="danger-button">Delete encounter</button><span></span><button value="cancel" formnovalidate class="quiet-button">Cancel</button><button id="saveBossBtn" value="save" class="primary-button">Save encounter</button></div></form></dialog>
+  <dialog id="mechanicDialog" class="editor-dialog"><form method="dialog" id="mechanicForm"><div class="dialog-header"><div><div class="eyebrow">MECHANIC CARD</div><h2 id="mechanicDialogTitle">Add a mechanic</h2></div><button class="close-dialog" value="cancel" formnovalidate aria-label="Close">×</button></div><label>Mechanic name<input name="title" required maxlength="70" placeholder="e.g. Shattering Slam"></label><div class="form-pair"><label>Type<select name="kind"><option>POSITIONING</option><option>SOAK</option><option>ADD CONTROL</option><option>TANK</option><option>HEALING</option><option>INTERRUPT</option><option>DISPEL</option><option>AVOID</option><option>OTHER</option></select></label><label>Who handles it<select name="role"><option>Everyone</option><option>Tank</option><option>Healer</option><option>DPS</option><option>Assigned player</option></select></label></div><label>What happens<textarea name="description" rows="4" maxlength="420" placeholder="Describe the boss ability"></textarea></label><label>What to do<textarea name="action" rows="3" maxlength="300" placeholder="Give the raid a short, clear action"></textarea></label><div class="form-pair"><label>Timing / cue<input name="timing" maxlength="80" placeholder="e.g. After each cast"></label><label>Image or video URL<input name="mediaUrl" type="url" placeholder="https://… (optional)"></label></div><label class="upload-field"><span>Attach an image or short video</span><input name="mediaFile" type="file" accept="image/*,video/mp4,video/webm,video/ogg"><small>Images and MP4, WebM, or Ogg clips upload to shared storage. Maximum 24 MB.</small></label><div id="mediaPreview" class="media-preview"></div><div class="dialog-buttons"><button type="button" id="deleteMechanicBtn" class="danger-button">Delete card</button><span></span><button value="cancel" formnovalidate class="quiet-button">Cancel</button><button id="saveMechanicBtn" value="save" class="primary-button">Save mechanic</button></div></form></dialog>
+  <dialog id="quickDialog" class="editor-dialog quick-dialog"><div class="dialog-header"><div><div class="eyebrow">PULL PLAN</div><h2>Quick strat</h2></div><button id="quickClose" class="close-dialog" aria-label="Close">×</button></div><p class="quick-lede" id="quickBossName"></p><ol id="quickList"></ol><button id="quickDone" class="primary-button quick-done">Done</button></dialog>
+  <script type="module" src="/raidbrief.js"></script>
+</body>
+</html>
