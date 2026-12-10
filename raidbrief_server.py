@@ -1,7 +1,7 @@
 """Small shared-storage server for the standalone Raidbrief page.
 
 Run: python raidbrief_server.py
-Optional editor password: set RAIDBRIEF_ADMIN_KEY before starting the server.
+Editor login password: set RAIDBRIEF_ADMIN_KEY before starting the server.
 """
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ class Handler(SimpleHTTPRequestHandler):
     def authorized(self):
         secret = os.environ.get("RAIDBRIEF_ADMIN_KEY", "")
         if not secret:
-            return True
+            return False
         supplied = self.headers.get("Authorization", "")
         return secrets.compare_digest(supplied, f"Bearer {secret}")
 
@@ -68,7 +68,7 @@ class Handler(SimpleHTTPRequestHandler):
                     raise ValueError("Invalid guide")
             except (OSError, json.JSONDecodeError, ValueError):
                 guide = DEFAULT_GUIDE
-            self.json_response({"guide": guide, "protected": bool(os.environ.get("RAIDBRIEF_ADMIN_KEY")), "storage": "filesystem"})
+            self.json_response({"guide": guide, "protected": True, "loginConfigured": bool(os.environ.get("RAIDBRIEF_ADMIN_KEY")), "storage": "filesystem"})
             return
         super().do_GET()
 
@@ -78,7 +78,10 @@ class Handler(SimpleHTTPRequestHandler):
             secret = os.environ.get("RAIDBRIEF_ADMIN_KEY", "")
             payload = self.read_json()
             supplied = payload.get("key", "") if isinstance(payload, dict) else ""
-            ok = not secret or secrets.compare_digest(str(supplied), secret)
+            if not secret:
+                self.json_response({"error": "Editor login is not configured"}, 503)
+                return
+            ok = secrets.compare_digest(str(supplied), secret)
             self.json_response({"ok": ok}, 200 if ok else 401)
             return
         if route not in ("/api/guide", "/api/media"):
@@ -139,7 +142,7 @@ if __name__ == "__main__":
     port = int(os.environ.get("RAIDBRIEF_PORT", "4173"))
     MEDIA_DIR.mkdir(parents=True, exist_ok=True)
     server = ThreadingHTTPServer((host, port), Handler)
-    password = " (editor key is enabled)" if os.environ.get("RAIDBRIEF_ADMIN_KEY") else " (local editing is open; set RAIDBRIEF_ADMIN_KEY before exposing it)"
+    password = " (editor login is configured)" if os.environ.get("RAIDBRIEF_ADMIN_KEY") else " (editing is locked; set RAIDBRIEF_ADMIN_KEY to enable login)"
     print(f"Raidbrief is serving at http://{host}:{port}{password}")
     try:
         server.serve_forever()

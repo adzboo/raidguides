@@ -44,7 +44,7 @@
   let sorted = false;
   let roleFilter = 'All roles';
   let serverAvailable = false;
-  let serverProtected = false;
+  let serverAuthConfigured = false;
   let mediaStorage = 'local';
   let sharedStorageWarning = false;
   let saveQueue = Promise.resolve();
@@ -170,13 +170,29 @@
   function slug(s) { return s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g) || 'raid-guide'; }
   function esc(value) { return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]); }
   function attr(value) { return esc(value).replace(/`/g, '&#96;'); }
-  $('#adminBtn').addEventListener('click', async () => {
-    if (!admin && serverProtected && !sessionStorage.getItem('raidbrief-admin-key')) {
-      const key = prompt('Enter the guide editor key:'); if (!key) return;
-      try { const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) }); if (!response.ok) { notify('That editor key was not accepted.'); return; } sessionStorage.setItem('raidbrief-admin-key', key); }
-      catch { notify('Could not verify the editor key.'); return; }
+  $('#adminBtn').addEventListener('click', () => {
+    if (admin) {
+      admin = false; sessionStorage.removeItem('raidbrief-admin-key');
+      $('#adminBtnLabel').textContent = 'Log in'; $('#adminBtn').classList.remove('active'); render(); return;
     }
-    admin = !admin; $('#adminBtnLabel').textContent = admin ? 'Done editing' : 'Edit guide'; $('#adminBtn').classList.toggle('active', admin); if (admin && serverAvailable) save(); render();
+    const hosted = !['localhost', '127.0.0.1'].includes(location.hostname);
+    if (serverAvailable || hosted) {
+      if (!serverAvailable) { notify('Shared login is unavailable. Check the Vercel deployment and storage setup.'); return; }
+      if (!serverAuthConfigured) { notify('Editing is locked. Set RAIDBRIEF_ADMIN_KEY in Vercel and redeploy.'); return; }
+      const form = $('#loginForm'); form.reset(); form.elements.key.value = sessionStorage.getItem('raidbrief-admin-key') || '';
+      $('#loginError').textContent = ''; $('#loginDialog').showModal(); return;
+    }
+    admin = true; $('#adminBtnLabel').textContent = 'Log out'; $('#adminBtn').classList.add('active'); render();
+  });
+  $('#loginForm').addEventListener('submit', async event => {
+    if (event.submitter?.value !== 'login') return;
+    event.preventDefault(); const key = $('#loginForm').elements.key.value;
+    try {
+      const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) });
+      if (!response.ok) { $('#loginError').textContent = response.status === 503 ? 'Editor login is not configured on the server.' : 'That password was not accepted.'; return; }
+      sessionStorage.setItem('raidbrief-admin-key', key); $('#loginForm').reset(); $('#loginDialog').close();
+      admin = true; $('#adminBtnLabel').textContent = 'Log out'; $('#adminBtn').classList.add('active'); save(); render();
+    } catch { $('#loginError').textContent = 'Could not reach the login service. Try again.'; }
   });
   $('#addBossBtn').addEventListener('click', () => openBoss()); $('#editBossBtn').addEventListener('click', () => { if (activeBoss()) openBoss(activeBossId); }); $('#addMechanicBtn').addEventListener('click', () => openMechanic());
   $('#bossForm').addEventListener('submit', saveBoss); $('#mechanicForm').addEventListener('submit', saveMechanic); $('#deleteBossBtn').addEventListener('click', deleteBoss); $('#deleteMechanicBtn').addEventListener('click', deleteCurrentMechanic);
@@ -212,7 +228,7 @@
   async function initialize() {
     try {
       const response = await fetch('/api/guide', { cache: 'no-store' });
-      if (response.ok) { const data = await response.json(); serverAvailable = true; serverProtected = Boolean(data.protected); mediaStorage = data.storage || 'filesystem'; const remoteGuide = normalizeGuide(data.guide); if (remoteGuide?.raids.length) state = remoteGuide; }
+      if (response.ok) { const data = await response.json(); serverAvailable = true; serverAuthConfigured = Boolean(data.loginConfigured ?? data.protected); mediaStorage = data.storage || 'filesystem'; const remoteGuide = normalizeGuide(data.guide); if (remoteGuide?.raids.length) state = remoteGuide; }
       else if (!['localhost', '127.0.0.1'].includes(location.hostname)) sharedStorageWarning = true;
     } catch { if (!['localhost', '127.0.0.1'].includes(location.hostname)) sharedStorageWarning = true; }
     const params = new URLSearchParams(location.hash.slice(1));

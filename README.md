@@ -11,7 +11,7 @@ Raidbrief is a multi-raid boss guide with Vercel Functions for its API. Add raid
 5. In **Project Settings → Environment Variables**, add `RAIDBRIEF_ADMIN_KEY` with a long private value. Enable it for Production and Preview, then redeploy.
 6. Deploy. The checked-in [`vercel.json`](vercel.json) uses `npm run build` and the `dist` output directory. The `api/` functions are deployed alongside the static site.
 
-The guide is readable without the editor key. Select **Edit guide** and enter the key to make changes. On the first edit, Raidbrief saves the guide currently open in that browser into the shared database. Later readers and editors use the shared version. Use **Export guide** periodically to keep a backup JSON copy.
+The guide is readable without signing in. Select **Log in**, then enter the private editor password to make changes. Editing stays locked until `RAIDBRIEF_ADMIN_KEY` is configured; the API denies writes when that setting is missing. The password is shared by editors, not individual user accounts. On the first edit, Raidbrief saves the guide currently open in that browser into the shared database. Later readers and editors use the shared version. Use **Export guide** periodically to keep a backup JSON copy.
 
 Images and videos upload directly from the browser to Blob so large clips do not pass through a Vercel Function request. The app allows files up to 24 MB. Public Blob URLs are viewable by anyone who has the guide URL.
 

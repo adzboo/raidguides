@@ -13,7 +13,8 @@ export default async function handler(req, res) {
       const guide = rows[0]?.guide ?? emptyGuide;
       return sendJson(res, 200, {
         guide,
-        protected: Boolean(process.env.RAIDBRIEF_ADMIN_KEY),
+        protected: true,
+        loginConfigured: Boolean(process.env.RAIDBRIEF_ADMIN_KEY),
         storage: 'blob',
         initialized: Boolean(rows[0])
       });
