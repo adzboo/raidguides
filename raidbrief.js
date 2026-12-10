@@ -52,6 +52,11 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const safeURL = value => { if (!value) return ''; try { const url = new URL(value, location.href); return ['https:', 'http:', 'data:'].includes(url.protocol) ? url.href : ''; } catch { return ''; } };
+  function showMediaPreview(url, message, isVideo = false) {
+    const preview = $('#mediaPreview'); preview.replaceChildren();
+    if (url) { const media = document.createElement(isVideo ? 'video' : 'img'); media.src = url; if (isVideo) { media.controls = true; media.playsInline = true; media.muted = true; } else media.alt = 'Selected mechanic media preview'; preview.append(media); }
+    const status = document.createElement('span'); status.textContent = message; preview.append(status);
+  }
   function normalizeGuide(guide) {
     if (guide && Array.isArray(guide.raids)) return { raids: guide.raids.map(raid => ({ id: raid.id || uid(), name: String(raid.name || 'Untitled raid'), bosses: Array.isArray(raid.bosses) ? raid.bosses : [] })) };
     if (guide && Array.isArray(guide.bosses)) {
@@ -138,7 +143,7 @@
   }
   function mechanicHTML(card, index) {
     const mediaURL = safeURL(card.mediaUrl || ''); const video = mediaURL && (/^data:video\//i.test(mediaURL) || /\.(mp4|webm|ogg)(\?|#|$)/i.test(mediaURL));
-    const media = mediaURL ? (video ? `<video controls playsinline preload="metadata" src="${attr(mediaURL)}"></video>` : `<img src="${attr(mediaURL)}" alt="${attr(card.title)} mechanic reference" loading="lazy" onerror="this.remove()">`) : `<div class="media-empty-art"><span class="empty-media-label">No media attached<br><small>Add a screenshot or clip in edit mode</small></span></div>`;
+    const media = mediaURL ? (video ? `<video controls playsinline preload="metadata" src="${attr(mediaURL)}"></video>` : `<img src="${attr(mediaURL)}" alt="${attr(card.title)} mechanic reference" loading="lazy" onerror="this.remove();this.parentElement.classList.add('media-load-error')">`) : `<div class="media-empty-art"><span class="empty-media-label">No media attached<br><small>Add a screenshot or clip in edit mode</small></span></div>`;
     const rawRole = card.role || 'Everyone'; const role = esc(rawRole); const roleClass = String(rawRole).toLowerCase().replaceAll(' ', '-'); const classes = String(card.kind || 'OTHER').toLowerCase().replaceAll(' ', '-');
     const spell = parseWowheadSpell(card.wowheadUrl);
     const abilityLink = spell ? `<div class="ability-reference"><span>ABILITY</span><a href="${attr(spell.href)}" data-wowhead="spell=${spell.id}&amp;domain=forever" data-wh-rename-link="false" target="_blank" rel="noopener noreferrer">${esc(spell.name)}</a></div>` : '';
@@ -179,7 +184,7 @@
     activeBossId = activeRaid().bosses[0]?.id || null; $('#raidDialog').close(); save(); render();
   }
   function openBoss(id = null) { editingBossId = id; const form = $('#bossForm'); form.reset(); $('#deleteBossBtn').style.display = id ? 'inline-block' : 'none'; $('#bossDialogTitle').textContent = id ? 'Edit encounter' : 'Add an encounter'; if (id) { const boss = activeRaid().bosses.find(b => b.id === id); form.elements.name.value = boss.name; form.elements.wing.value = boss.wing || ''; form.elements.summary.value = boss.summary || ''; } $('#bossDialog').showModal(); }
-  function openMechanic(id = null) { editingMechanicId = id; pendingMedia = null; const form = $('#mechanicForm'); form.reset(); $('#mediaPreview').textContent = ''; $('#deleteMechanicBtn').style.display = id ? 'inline-block' : ''; $('#mechanicDialogTitle').textContent = id ? 'Edit mechanic' : 'Add a mechanic'; if (id) { const card = activeBoss().mechanics.find(item => item.id === id); for (const field of ['title', 'kind', 'role', 'description', 'action', 'timing', 'mediaUrl', 'wowheadUrl']) form.elements[field].value = card[field] || ''; if (card.mediaUrl?.startsWith('data:')) $('#mediaPreview').textContent = 'Attached media is saved in this browser. Choose a new file to replace it.'; } $('#mechanicDialog').showModal(); }
+  function openMechanic(id = null) { editingMechanicId = id; pendingMedia = null; const form = $('#mechanicForm'); form.reset(); $('#mediaPreview').replaceChildren(); $('#saveMechanicBtn').disabled = false; $('#deleteMechanicBtn').style.display = id ? 'inline-block' : ''; $('#mechanicDialogTitle').textContent = id ? 'Edit mechanic' : 'Add a mechanic'; if (id) { const card = activeBoss().mechanics.find(item => item.id === id); for (const field of ['title', 'kind', 'role', 'description', 'action', 'timing', 'mediaUrl', 'wowheadUrl']) form.elements[field].value = card[field] || ''; if (card.mediaUrl) { const isVideo = /^data:video\//i.test(card.mediaUrl) || /\.(mp4|webm|ogg)(\?|#|$)/i.test(card.mediaUrl); showMediaPreview(card.mediaUrl, 'Current attachment. Save mechanic to keep your changes.', isVideo); } } $('#mechanicDialog').showModal(); }
   function saveBoss(event) { if (event.submitter?.value !== 'save') return; event.preventDefault(); const data = new FormData($('#bossForm')); const values = { name: data.get('name').trim(), wing: data.get('wing').trim().toUpperCase() || 'ENCOUNTER GUIDE', summary: data.get('summary').trim() }; if (editingBossId) Object.assign(activeRaid().bosses.find(b => b.id === editingBossId), values); else { const boss = { id: uid(), ...values, mechanics: [] }; activeRaid().bosses.push(boss); activeBossId = boss.id; } $('#bossDialog').close(); save(); render(); }
   function saveMechanic(event) { if (event.submitter?.value !== 'save') return; event.preventDefault(); const data = new FormData($('#mechanicForm')); const mediaUrl = safeURL(data.get('mediaUrl').trim()); const wowheadUrl = safeWowheadURL(data.get('wowheadUrl').trim()); const values = { title: data.get('title').trim(), kind: data.get('kind'), role: data.get('role'), description: data.get('description').trim(), action: data.get('action').trim(), timing: data.get('timing').trim(), wowheadUrl, mediaUrl: pendingMedia || mediaUrl || (editingMechanicId ? activeBoss().mechanics.find(item => item.id === editingMechanicId)?.mediaUrl || '' : '') }; if (editingMechanicId) Object.assign(activeBoss().mechanics.find(item => item.id === editingMechanicId), values); else activeBoss().mechanics.push({ id: uid(), ...values }); $('#mechanicDialog').close(); save(); render(); }
   function deleteBoss() { if (!editingBossId) return; const bosses = activeRaid().bosses; const index = bosses.findIndex(b => b.id === editingBossId); if (!confirm(`Delete ${bosses[index].name} and all its mechanic cards?`)) return; bosses.splice(index, 1); activeBossId = bosses[Math.max(0, index - 1)]?.id || null; $('#bossDialog').close(); save(); render(); }
@@ -223,22 +228,25 @@
   $('#mechanicForm').elements.mediaFile.addEventListener('change', async event => {
     const file = event.target.files[0]; if (!file) return;
     const maxBytes = serverAvailable ? 24 * 1024 * 1024 : 5 * 1024 * 1024;
-    if (file.size > maxBytes) { event.target.value = ''; notify(serverAvailable ? 'Media must be under 24 MB.' : 'For files over 5 MB, add a hosted media URL or run the Raidbrief server.'); return; }
+    if (file.size > maxBytes) { event.target.value = ''; showMediaPreview('', serverAvailable ? 'File is too large. Choose a file under 24 MB.' : 'For files over 5 MB, add a hosted media URL or run the Raidbrief server.'); notify(serverAvailable ? 'Media must be under 24 MB.' : 'For files over 5 MB, add a hosted media URL or run the Raidbrief server.'); return; }
+    const saveButton = $('#saveMechanicBtn'); saveButton.disabled = true; pendingMedia = null;
     if (serverAvailable && mediaStorage === 'blob') {
-      $('#mediaPreview').textContent = 'Uploading media to cloud storage…';
+      showMediaPreview('', 'Uploading to shared storage…');
       try {
         const headers = {}; const token = sessionStorage.getItem('raidbrief-admin-key'); if (token) headers.Authorization = `Bearer ${token}`;
-        const stored = await uploadToBlob(file, headers); pendingMedia = stored.url; $('#mediaPreview').textContent = `${file.name} uploaded`;
-      } catch (error) { pendingMedia = null; $('#mediaPreview').textContent = ''; notify(error.message || 'Media upload failed.'); }
+        const stored = await uploadToBlob(file, headers); pendingMedia = stored.url; showMediaPreview(pendingMedia, `${file.name} uploaded. Press Save mechanic to attach it.`, file.type.startsWith('video/'));
+      } catch (error) { pendingMedia = null; showMediaPreview('', `Upload failed: ${error.message || 'please try again.'}`); notify(error.message || 'Media upload failed.'); }
+      finally { saveButton.disabled = false; }
       return;
     }
     const reader = new FileReader(); reader.onload = async () => {
       if (serverAvailable) {
-        $('#mediaPreview').textContent = 'Uploading media…';
-        try { const headers = { 'Content-Type': 'application/json' }; const token = sessionStorage.getItem('raidbrief-admin-key'); if (token) headers.Authorization = `Bearer ${token}`; const response = await fetch('/api/media', { method: 'POST', headers, body: JSON.stringify({ data: reader.result }) }); const result = await response.json(); if (!response.ok) throw new Error(result.error || 'Upload failed'); pendingMedia = result.url; $('#mediaPreview').textContent = `${file.name} uploaded`; }
-        catch (error) { pendingMedia = null; $('#mediaPreview').textContent = ''; notify(error.message); }
-      } else { pendingMedia = reader.result; $('#mediaPreview').textContent = `${file.name} ready to attach`; }
-    }; reader.readAsDataURL(file);
+        showMediaPreview('', 'Uploading to shared storage…');
+        try { const headers = { 'Content-Type': 'application/json' }; const token = sessionStorage.getItem('raidbrief-admin-key'); if (token) headers.Authorization = `Bearer ${token}`; const response = await fetch('/api/media', { method: 'POST', headers, body: JSON.stringify({ data: reader.result }) }); const result = await response.json(); if (!response.ok) throw new Error(result.error || 'Upload failed'); pendingMedia = result.url; showMediaPreview(pendingMedia, `${file.name} uploaded. Press Save mechanic to attach it.`, file.type.startsWith('video/')); }
+        catch (error) { pendingMedia = null; showMediaPreview('', `Upload failed: ${error.message || 'please try again.'}`); notify(error.message); }
+      } else { pendingMedia = reader.result; showMediaPreview(pendingMedia, `${file.name} ready. Press Save mechanic to attach it.`, file.type.startsWith('video/')); }
+      saveButton.disabled = false;
+    }; reader.onerror = () => { pendingMedia = null; showMediaPreview('', 'Could not read this file. Choose it again.'); saveButton.disabled = false; }; reader.readAsDataURL(file);
   });
   $('#sortBtn').addEventListener('click', () => { sorted = !sorted; $('#sortBtn').innerHTML = `⇅ <span>${sorted ? 'A–Z timing' : 'Timeline order'}</span>`; renderMechanics(activeBoss()); });
   $$('.role-filter').forEach(button => button.addEventListener('click', () => { roleFilter = button.dataset.role; $$('.role-filter').forEach(item => item.classList.toggle('active', item === button)); renderMechanics(activeBoss()); }));
