@@ -1,7 +1,7 @@
 import { neon } from '@neondatabase/serverless';
 import { isAuthorized, sendJson, validGuide } from '../lib/api.js';
 
-const emptyGuide = { raidName: 'The Barrow Deeps', bosses: [] };
+const emptyGuide = { raids: [] };
 const databaseUrl = () => process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.NEON_DATABASE_URL;
 
 export default async function handler(req, res) {

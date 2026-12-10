@@ -21,7 +21,7 @@ MEDIA_DIR = DATA_DIR / "media"
 GUIDE_FILE = DATA_DIR / "guide.json"
 MAX_REQUEST = 32 * 1024 * 1024
 MAX_MEDIA = 24 * 1024 * 1024
-DEFAULT_GUIDE = {"raidName": "The Barrow Deeps", "bosses": []}
+DEFAULT_GUIDE = {"raids": []}
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -64,7 +64,7 @@ class Handler(SimpleHTTPRequestHandler):
             DATA_DIR.mkdir(parents=True, exist_ok=True)
             try:
                 guide = json.loads(GUIDE_FILE.read_text(encoding="utf-8"))
-                if not isinstance(guide, dict) or not isinstance(guide.get("bosses"), list):
+                if not isinstance(guide, dict) or not (isinstance(guide.get("raids"), list) or isinstance(guide.get("bosses"), list)):
                     raise ValueError("Invalid guide")
             except (OSError, json.JSONDecodeError, ValueError):
                 guide = DEFAULT_GUIDE
@@ -94,7 +94,7 @@ class Handler(SimpleHTTPRequestHandler):
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         if route == "/api/guide":
             guide = payload.get("guide")
-            if not isinstance(guide, dict) or not isinstance(guide.get("bosses"), list):
+            if not isinstance(guide, dict) or not (isinstance(guide.get("raids"), list) or isinstance(guide.get("bosses"), list)):
                 self.json_response({"error": "Invalid guide structure"}, 400)
                 return
             temp = GUIDE_FILE.with_suffix(".tmp")

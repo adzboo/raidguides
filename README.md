@@ -1,6 +1,6 @@
 # Raidbrief
 
-Raidbrief is a static boss guide with Vercel Functions for its API. Guide data is stored in Postgres, and uploaded images and clips are stored in Vercel Blob. The local Python server remains available for offline development.
+Raidbrief is a multi-raid boss guide with Vercel Functions for its API. Add raids such as The Barrow Deeps, Mount Hyjal, and Onyxia, then add encounters and mechanic cards under each raid. Guide data is stored in Postgres, and uploaded images and clips are stored in Vercel Blob. The local Python server remains available for offline development.
 
 ## Deploy to Vercel
 
