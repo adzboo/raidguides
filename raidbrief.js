@@ -106,8 +106,20 @@
     $('#raidSelect').innerHTML = state.raids.map(item => `<option value="${attr(item.id)}">${esc(item.name)}</option>`).join('');
     if (raid) $('#raidSelect').value = raid.id;
     const bosses = raid?.bosses || [];
-    $('#bossNav').innerHTML = bosses.map((boss, index) => `<button class="boss-nav-item ${boss.id === activeBossId ? 'active' : ''}" data-boss="${esc(boss.id)}"><span class="nav-num">${String(index + 1).padStart(2, '0')}</span><span class="nav-boss-name">${esc(boss.name)}</span><span class="nav-count">${boss.mechanics.length}</span></button>`).join('');
-    $$('.boss-nav-item').forEach(button => button.addEventListener('click', () => { activeBossId = button.dataset.boss; render(); }));
+    $('#bossSelect').innerHTML = bosses.length
+      ? bosses.map((boss, index) => `<option value="${attr(boss.id)}">${String(index + 1).padStart(2, '0')} · ${esc(boss.name)}</option>`).join('')
+      : '<option value="">No encounters yet</option>';
+    $('#bossSelect').value = activeBossId || '';
+    const index = bosses.findIndex(boss => boss.id === activeBossId);
+    $('#bossPosition').textContent = bosses.length ? `${String(index + 1).padStart(2, '0')} / ${String(bosses.length).padStart(2, '0')}` : '— / —';
+    $('#prevBossBtn').disabled = index <= 0;
+    $('#nextBossBtn').disabled = index < 0 || index >= bosses.length - 1;
+  }
+  function stepBoss(direction) {
+    const bosses = activeRaid()?.bosses || [];
+    const index = bosses.findIndex(boss => boss.id === activeBossId);
+    const next = bosses[index + direction];
+    if (next) { activeBossId = next.id; render(); }
   }
   function render() {
     if (!state.raids.length) state.raids.push({ id: uid(), name: 'New raid', bosses: [] });
@@ -224,6 +236,8 @@
   $('#addBossBtn').addEventListener('click', () => openBoss()); $('#editBossBtn').addEventListener('click', () => { if (activeBoss()) openBoss(activeBossId); }); $('#addMechanicBtn').addEventListener('click', () => openMechanic());
   $('#bossForm').addEventListener('submit', saveBoss); $('#mechanicForm').addEventListener('submit', saveMechanic); $('#deleteBossBtn').addEventListener('click', deleteBoss); $('#deleteMechanicBtn').addEventListener('click', deleteCurrentMechanic);
   $('#raidSelect').addEventListener('change', event => { activeRaidId = event.target.value; activeBossId = activeRaid().bosses[0]?.id || null; render(); });
+  $('#bossSelect').addEventListener('change', event => { activeBossId = event.target.value || null; render(); });
+  $('#prevBossBtn').addEventListener('click', () => stepBoss(-1)); $('#nextBossBtn').addEventListener('click', () => stepBoss(1));
   $('#addRaidBtn').addEventListener('click', () => openRaid()); $('#editRaidBtn').addEventListener('click', () => openRaid(activeRaidId));
   $('#raidForm').addEventListener('submit', saveRaid); $('#deleteRaidBtn').addEventListener('click', deleteRaid);
   $('#mechanicForm').elements.mediaFile.addEventListener('change', async event => {

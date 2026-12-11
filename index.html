@@ -19,18 +19,18 @@
       <button class="edit-button" id="adminBtn"><span class="edit-glyph">✎</span><span id="adminBtnLabel">Log in</span></button>
     </div>
   </header>
-  <div class="boss-strip">
-    <div class="boss-strip-head">
-      <label class="strip-label" for="raidSelect">RAID</label>
-      <select id="raidSelect" class="raid-select" aria-label="Select raid"></select>
-      <button id="addRaidBtn" class="add-boss" title="Add a raid">+ Add raid</button>
-      <button id="editRaidBtn" class="quiet-button edit-raid" title="Rename or delete this raid">Edit raid</button>
-      <span class="encounters-label">ENCOUNTERS</span>
-      <button id="addBossBtn" class="add-boss" title="Add an encounter">+ Add encounter</button>
+  <section class="boss-strip" aria-label="Raid and encounter navigation">
+    <div class="boss-strip-main">
+      <div class="raid-picker"><label class="strip-label" for="raidSelect">RAID</label><select id="raidSelect" class="raid-select" aria-label="Select raid"></select></div>
+      <span class="boss-strip-divider" aria-hidden="true"></span>
+      <div class="encounter-picker">
+        <div class="encounter-heading"><label class="strip-label" for="bossSelect">ENCOUNTER</label><span class="encounter-position" id="bossPosition">— / —</span></div>
+        <div class="encounter-controls"><button id="prevBossBtn" class="stepper-button" type="button" aria-label="Previous encounter" title="Previous encounter">‹</button><select id="bossSelect" class="boss-select" aria-label="Select encounter"></select><button id="nextBossBtn" class="stepper-button" type="button" aria-label="Next encounter" title="Next encounter">›</button></div>
+      </div>
+      <div class="raid-admin-controls"><button id="addRaidBtn" class="add-boss" title="Add a raid">+ Add raid</button><button id="editRaidBtn" class="quiet-button edit-raid" title="Rename or delete this raid">Edit raid</button><button id="addBossBtn" class="add-boss" title="Add an encounter">+ Add encounter</button></div>
     </div>
-    <nav id="bossNav" class="boss-nav" aria-label="Encounters in this raid"></nav>
     <div class="save-status"><span class="save-dot"></span><span id="saveStatus">Changes saved</span></div>
-  </div>
+  </section>
   <main class="main-content">
     <section class="guide-heading">
       <div class="crumb"><span id="crumbRaid">THE BARROW DEEPS</span><span>/</span><span>ENCOUNTER GUIDE</span></div>
